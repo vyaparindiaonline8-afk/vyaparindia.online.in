@@ -58,11 +58,22 @@
                 </div>
 
                 <!-- Method 2: Typed / Pasted Text -->
-                <div class="space-y-1">
-                    <label class="text-xs font-bold text-gray-700 block">
-                        Ya Text Paste Karein:
-                    </label>
-                    <textarea name="slip_text" rows="4" placeholder="e.g.&#10;10 CPVC Pipe 1 inch&#10;5 Elbow 1 inch&#10;2 Ball Valve 1 inch&#10;1 Solvent Cement 100ml" class="w-full px-3.5 py-2.5 rounded-2xl border border-gray-300 text-xs font-medium text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 placeholder:text-gray-400">{{ $rawText ?? '' }}</textarea>
+                <div class="space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="text-xs font-bold text-gray-700 block">
+                            या हाथ से लिखी पर्ची का टेक्स्ट यहाँ लिखें / पेस्ट करें:
+                        </label>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[10px] text-gray-400 font-bold hidden sm:inline">असली पर्ची टेस्ट करें:</span>
+                            <button type="button" onclick="loadSampleParchi(1)" class="px-2.5 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-black transition border border-indigo-200">
+                                📄 पर्ची 1: D.P. Sahu (UPVC 19 आइटम्स)
+                            </button>
+                            <button type="button" onclick="loadSampleParchi(2)" class="px-2.5 py-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-black transition border border-emerald-200">
+                                📄 पर्ची 2: SWR + CPVC (17 आइटम्स)
+                            </button>
+                        </div>
+                    </div>
+                    <textarea name="slip_text" id="slip_textarea" rows="6" placeholder="e.g.&#10;D.P. SAHU&#10;UPVC 1 1/2&quot; पाइप 12 नग&#10;1 1/2&quot; एल्बो 10 नग&#10;1 1/2&quot; साकेट 6 नग&#10;1&quot; पाइप 20 नग&#10;1&quot; एल्बो 25 नग" class="w-full px-3.5 py-2.5 rounded-2xl border border-gray-300 text-xs font-medium text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 placeholder:text-gray-400 leading-relaxed font-mono">{{ $rawText ?? '' }}</textarea>
                 </div>
             </div>
 
@@ -246,5 +257,55 @@
         </script>
     @endif
 
+    <script>
+        function loadSampleParchi(num) {
+            const textarea = document.getElementById('slip_textarea');
+            if (!textarea) return;
+
+            if (num === 1) {
+                textarea.value = `D.P. SAHU
+UPVC 1 1/2" x पाइप 12 नग
+1 1/2" x एल्बो 10 नग
+1 1/2" x साकेट 6 नग
+1 1/2" x टी 6 नग
+1 1/2" x 1" x रे टी 4 नग
+1 1/2" x 1" x बुस 3 नग
+1" x पाइप 20 नग
+1" x एल्बो 25 नग
+1" x साकेट 10 नग
+1" x टी 20 नग
+1" x MTA 10 नग
+1" x FTA 2 नग
+1" x फ्लसवाल 4 नग
+1" x 1/2" x ब्रास टी 5 नग
+1" x 1/2" x ब्रास एल्बो 30 नग
+1/2" x केप 30 नग
+सेफलान टेप 8 नग
+स्टील खिल्ली 500 ग्राम
+UPVC साल्वेंट सीमेंट 237 ml 3 नग`;
+            } else {
+                textarea.value = `SWR 4" x पाइप 7 नग
+4" x बेन्ड 16 नग
+4" x साकेट 12 नग
+4" x टी 6 नग
+4" x P ट्रेप साइफन 4 नग
+SWR 3" x पाइप 10 नग
+3" x बेन्ड 12 नग
+3" x साकेट 10 नग
+3" x टी 5 नग
+3" x 4" नाहनी ट्रेप 8 नग
+3" x हाफ बेन्ड 2 नग
+SWR साल्वेंट 1 पाव 2 नग
+CPVC 1" x पाइप 4 नग
+1" x एल्बो 10 नग
+1" x 1/2" x ब्रास एल्बो 6 नग
+CPVC साल्वेंट सीमेंट 50 ग्राम 1 नग
+CPVC 1" x काजू क्लीप 8 नग`;
+            }
+
+            textarea.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            textarea.focus();
+        }
+    </script>
 </div>
 @endsection

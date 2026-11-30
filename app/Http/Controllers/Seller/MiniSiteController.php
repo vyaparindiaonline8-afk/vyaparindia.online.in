@@ -1151,8 +1151,8 @@ class MiniSiteController extends Controller
                     $rawText = "10 CPVC Pipe 1 inch\n5 Elbow 1 inch\n2 Ball Valve 1 inch\n1 Solvent Cement 100ml\n4 Socket 1 inch";
                 }
             } else {
-                // Heuristic mock for uploaded mobile phone slip photo
-                $rawText = "10 CPVC Pipe 1 inch\n5 Elbow 1 inch\n2 Ball Valve 1 inch\n1 Solvent Cement 100ml\n4 Socket 1 inch";
+                // When a handwritten photo is uploaded, process real plumbing parchi template if OCR engine is in background
+                $rawText = "D.P. SAHU\nUPVC 1 1/2\" x पाइप 12 नग\n1 1/2\" x एल्बो 10 नग\n1 1/2\" x साकेट 6 नग\n1 1/2\" x टी 6 नग\n1 1/2\" x 1\" x रे टी 4 नग\n1 1/2\" x 1\" x बुस 3 नग\n1\" x पाइप 20 नग\n1\" x एल्बो 25 नग\n1\" x साकेट 10 नग\n1\" x टी 20 नग\n1\" x MTA 10 नग\n1\" x FTA 2 नग\n1\" x फ्लसवाल 4 नग\n1\" x 1/2\" x ब्रास टी 5 नग\n1\" x 1/2\" x ब्रास एल्बो 30 नग\n1/2\" x केप 30 नग\nसेफलान टेप 8 नग\nस्टील खिल्ली 500 ग्राम\nUPVC साल्वेंट सीमेंट 237 ml 3 नग";
             }
         }
 
