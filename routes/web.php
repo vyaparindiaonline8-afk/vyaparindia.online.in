@@ -62,6 +62,14 @@ Route::prefix('ai-copilot')->name('copilot.')->group(function () {
 Route::match(['GET', 'POST'], '/api/webhooks/channel/{channel}', [\App\Http\Controllers\Seller\ChannelWebhookController::class, 'handleWebhook'])->name('channel.webhook');
 Route::match(['GET', 'POST'], '/webhooks/channel/{channel}', [\App\Http\Controllers\Seller\ChannelWebhookController::class, 'handleWebhook']);
 
+// ⚡ Hyperlocal Smart Order (Nearest Express + AI Compare + Live Reverse Bidding)
+Route::prefix('smart-order')->name('smart_order.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\SmartBasketController::class, 'index'])->name('index');
+    Route::post('/submit', [\App\Http\Controllers\SmartBasketController::class, 'submit'])->name('submit');
+    Route::get('/track/{rfqNumber}', [\App\Http\Controllers\SmartBasketController::class, 'track'])->name('track');
+    Route::post('/track/{rfqNumber}/accept-bid/{bid}', [\App\Http\Controllers\SmartBasketController::class, 'acceptBid'])->name('accept_bid');
+});
+
 // Auth routes are in routes/auth.php
 // Buyer routes are in routes/buyer.php
 // Seller routes are in routes/seller.php

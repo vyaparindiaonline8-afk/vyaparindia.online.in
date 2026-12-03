@@ -335,6 +335,20 @@
                         <i class="fa-solid fa-chevron-right text-xs text-gray-400"></i>
                     </a>
 
+                    <a href="{{ route('seller.smart_orders.index') }}" class="flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-rose-500/15 hover:from-amber-500/25 hover:to-rose-500/25 border border-amber-300 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fa-solid fa-gavel text-amber-600 text-lg"></i>
+                            <div>
+                                <div class="text-xs font-black text-gray-900 flex items-center gap-1.5">
+                                    <span>🔥 नजदीकी ऑर्डर व लाइव बिडिंग (Smart Orders)</span>
+                                    <span class="text-[9px] font-bold bg-rose-600 text-white px-1.5 py-0.5 rounded-full">Live Bid</span>
+                                </div>
+                                <div class="text-[11px] text-gray-600">डायरेक्ट सेल्फ-डिलीवरी ऑर्डर Accept करें या लिस्ट पर कम रेट बिड लगाकर ऑर्डर जीतें</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-xs text-gray-400"></i>
+                    </a>
+
                     <a href="{{ route('seller.catalog.upload') }}" class="flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-r from-blue-500/10 to-indigo-500/10 hover:from-blue-500/20 hover:to-indigo-500/20 border border-blue-200 transition-colors">
                         <div class="flex items-center gap-3">
                             <i class="fa-solid fa-file-pdf text-blue-600 text-lg"></i>

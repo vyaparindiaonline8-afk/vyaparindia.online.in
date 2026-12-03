@@ -296,4 +296,11 @@ Route::middleware(['auth', 'is_seller'])->name('seller.')->prefix('seller')->gro
         Route::post('/add-custom', [CommodityRateController::class, 'addCustomCommodity'])->name('add_custom');
         Route::post('/load-demo', [CommodityRateController::class, 'loadDemoSamples'])->name('load_demo');
     });
+
+    // 🔥 Hyperlocal Smart Orders & Live Reverse-Bidding Inbox
+    Route::prefix('smart-orders')->name('smart_orders.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Seller\SellerBiddingController::class, 'index'])->name('index');
+        Route::post('/{rfq}/bid', [\App\Http\Controllers\Seller\SellerBiddingController::class, 'submitBid'])->name('bid');
+        Route::post('/{rfq}/status', [\App\Http\Controllers\Seller\SellerBiddingController::class, 'updateExpressStatus'])->name('status');
+    });
 });
