@@ -226,6 +226,12 @@
                             <span>🚀 1-Click Auto PDF &rarr; Excel</span>
                         </button>
 
+                        <!-- ✅ Manual Step-by-Step Page-by-Page Review, Edit & Approve -> Next Page -->
+                        <button type="button" onclick="openStepByStepApproveModal()" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white text-xs font-black transition flex items-center gap-1.5 shadow-md shadow-emerald-600/25 active:scale-95 cursor-pointer" title="Har page ka Image + Text Excel table me dekhein, edit/approve karein, fir Next Page par jayein (100% Accuracy)">
+                            <i class="fa-solid fa-check-double text-amber-300"></i>
+                            <span>✅ Page-by-Page Approve</span>
+                        </button>
+
                         <!-- 📥 Accumulated Staged Excel Sheet Badge & Trigger -->
                         <button type="button" onclick="openStagedExcelModal()" id="btnStagedExcelBadge" class="hidden px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black transition flex items-center gap-1.5 shadow-sm active:scale-95 animate-pulse" title="View & Download Accumulated Staged Excel Sheet">
                             <i class="fa-solid fa-list-check"></i>
@@ -3539,6 +3545,275 @@
             XLSX.utils.book_append_sheet(wb, ws, 'AI Extracted Catalog');
             XLSX.writeFile(wb, `VyaparIndia_AI_Catalog_${Date.now()}.xlsx`);
             showToast('📊 Real Excel (.xlsx) file download ho gayi!', 'success');
+        }
+    </script>
+
+    <!-- ✅ STEP-BY-STEP PAGE-BY-PAGE MANUAL REVIEW & APPROVE MODAL (100% ACCURACY) -->
+    <div id="stepByStepApproveModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-xs hidden items-center justify-center z-50 p-2 sm:p-5">
+        <div class="bg-white rounded-3xl max-w-7xl w-full h-[94vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
+            <!-- Modal Header -->
+            <div class="px-5 py-3.5 bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-lg text-amber-300">
+                        <i class="fa-solid fa-check-double"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h3 class="font-black text-sm sm:text-base">✅ Page-by-Page AI Review &amp; Approve</h3>
+                            <span id="sbsPageBadge" class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs">Page 1 / 1</span>
+                        </div>
+                        <p class="text-[11px] text-emerald-100">Left me original page dekhein, Right me Excel table check/edit karein, Approve dabayein &rarr; Next Page khul jayega!</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="sbsTotalApprovedBadge" class="px-3 py-1 rounded-xl bg-white/15 border border-white/20 text-xs font-black text-emerald-200">
+                        📊 Excel me Saved: 0
+                    </span>
+                    <button type="button" onclick="closeStepByStepApproveModal()" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Side-by-Side Body -->
+            <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden bg-slate-100">
+                <!-- Left: Original PDF Page Preview -->
+                <div class="lg:col-span-5 bg-slate-800 p-3 flex flex-col items-center justify-center overflow-auto border-r border-slate-700 relative">
+                    <div class="text-[11px] font-bold text-slate-300 mb-2 flex items-center justify-between w-full px-2">
+                        <span>📄 Original PDF Page Preview</span>
+                        <button type="button" onclick="loadStepByStepPage(sbsCurrentPage)" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold transition">
+                            <i class="fa-solid fa-rotate"></i> Re-Scan Page
+                        </button>
+                    </div>
+                    <img id="sbsPagePreviewImg" src="" alt="PDF Page" class="max-w-full max-h-[72vh] rounded-xl shadow-lg border border-slate-600 object-contain bg-white">
+                </div>
+
+                <!-- Right: Editable Extracted Excel Table -->
+                <div class="lg:col-span-7 bg-white flex flex-col overflow-hidden">
+                    <div class="px-4 py-2.5 bg-slate-50 border-b border-gray-200 flex items-center justify-between gap-2 shrink-0">
+                        <div class="text-xs font-black text-gray-800" id="sbsExtractStatus">
+                            ⏳ AI is page ko padh raha hai...
+                        </div>
+                        <button type="button" onclick="addBlankSbsRow()" class="px-3 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-black border border-indigo-200 transition">
+                            + Add Row
+                        </button>
+                    </div>
+
+                    <div id="sbsLoadingState" class="flex-1 flex flex-col items-center justify-center p-8 space-y-3">
+                        <i class="fa-solid fa-circle-notch fa-spin text-3xl text-emerald-600"></i>
+                        <p class="text-xs font-black text-gray-700" id="sbsLoadingText">AI Page ka Image + Text padh raha hai aur photos crop kar raha hai...</p>
+                    </div>
+
+                    <div id="sbsTableWrapper" class="hidden flex-1 overflow-auto p-3">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-600 font-black uppercase text-[10px] border-y border-gray-200">
+                                    <th class="py-2 px-2">Photo</th>
+                                    <th class="py-2 px-2">Product Name</th>
+                                    <th class="py-2 px-2">Code/SKU</th>
+                                    <th class="py-2 px-2">Size</th>
+                                    <th class="py-2 px-2 w-20">MRP</th>
+                                    <th class="py-2 px-2 w-20">Rate</th>
+                                    <th class="py-2 px-2 text-center">Del</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sbsTableBody" class="divide-y divide-gray-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Controls -->
+            <div class="px-5 py-3.5 bg-gray-50 border-t border-gray-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="sbsPrevPage()" id="btnSbsPrev" class="px-3.5 py-2 rounded-xl bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 text-xs font-bold transition">
+                        &larr; Prev Page
+                    </button>
+                    <button type="button" onclick="sbsSkipAndNext()" class="px-4 py-2 rounded-xl bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-black transition">
+                        ⏭️ Skip Page &amp; Next &rarr;
+                    </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="downloadStagedExcelAsXlsx()" class="px-4 py-2 rounded-xl bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-800 text-xs font-black transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-excel text-emerald-600"></i>
+                        <span>Finish &amp; Download Excel (.xlsx)</span>
+                    </button>
+                    <button type="button" id="btnSbsApproveNext" onclick="sbsApproveAndNext()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black shadow-lg transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-circle-check text-amber-300"></i>
+                        <span>✅ Approve &amp; Save to Excel &rarr; Next Page</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let sbsCurrentPage = 1;
+        let sbsCurrentRows = [];
+
+        function updateSbsSavedCountBadge() {
+            let staged = [];
+            try { staged = JSON.parse(localStorage.getItem('vyapar_staged_excel_rows') || '[]'); } catch(e) { staged = []; }
+            const el = document.getElementById('sbsTotalApprovedBadge');
+            if (el) el.textContent = `📊 Excel me Saved: ${staged.length} Items`;
+        }
+
+        async function openStepByStepApproveModal() {
+            if (!currentPdfDoc) {
+                alert('Pehle koi PDF file open karein!');
+                document.getElementById('pdfFileInput')?.click();
+                return;
+            }
+            const modal = document.getElementById('stepByStepApproveModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            updateSbsSavedCountBadge();
+            await loadStepByStepPage(currentPdfPage || 1);
+        }
+
+        function closeStepByStepApproveModal() {
+            const modal = document.getElementById('stepByStepApproveModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function loadStepByStepPage(pageNum) {
+            if (!currentPdfDoc || pageNum < 1 || pageNum > totalPdfPages) return;
+            sbsCurrentPage = pageNum;
+            sbsCurrentRows = [];
+
+            document.getElementById('sbsPageBadge').textContent = `Page ${pageNum} / ${totalPdfPages}`;
+            document.getElementById('btnSbsPrev').disabled = (pageNum <= 1);
+            document.getElementById('sbsLoadingState').classList.remove('hidden');
+            document.getElementById('sbsTableWrapper').classList.add('hidden');
+            document.getElementById('sbsExtractStatus').textContent = `⏳ Page ${pageNum} scan ho raha hai...`;
+            document.getElementById('sbsLoadingText').textContent = `AI Page ${pageNum} ka Image + Text padh raha hai...`;
+
+            // Render left-side preview immediately
+            try {
+                const page = await currentPdfDoc.getPage(pageNum);
+                const viewport = page.getViewport({ scale: 1.4 });
+                const offCanvas = document.createElement('canvas');
+                offCanvas.width = viewport.width;
+                offCanvas.height = viewport.height;
+                await page.render({ canvasContext: offCanvas.getContext('2d'), viewport }).promise;
+                document.getElementById('sbsPagePreviewImg').src = offCanvas.toDataURL('image/jpeg', 0.85);
+            } catch (e) {}
+
+            // Call AI Extract for this single page
+            try {
+                const data = await extractSinglePageViaAi(pageNum);
+                if (data && data.success && data.is_product_page !== false && Array.isArray(data.products) && data.products.length > 0) {
+                    sbsCurrentRows = data.products.map(p => ({
+                        name: p.product_name || p.name || '',
+                        sku: p.item_code || p.sku || '',
+                        model_no: p.model_no || '',
+                        category: p.category || 'Plumbing & Hardware',
+                        size: p.size || 'Standard',
+                        mrp: parseFloat(p.mrp) || 0,
+                        price: parseFloat(p.price) || 0,
+                        specifications: p.specifications || '',
+                        image_url: p.image_url || '',
+                        source_page: pageNum
+                    }));
+                    document.getElementById('sbsExtractStatus').textContent = `✅ Page ${pageNum}: ${sbsCurrentRows.length} Products mile — Check/Edit karke Approve dabayein`;
+                } else {
+                    sbsCurrentRows = [];
+                    document.getElementById('sbsExtractStatus').textContent = `⚠️ Page ${pageNum}: ${data?.skip_reason || 'Koi product nahi mila'} — "Skip Page & Next" dabayein`;
+                }
+            } catch (e) {
+                sbsCurrentRows = [];
+                document.getElementById('sbsExtractStatus').textContent = `❌ Page ${pageNum} scan error — "+ Add Row" ya Re-Scan karein`;
+            }
+
+            document.getElementById('sbsLoadingState').classList.add('hidden');
+            document.getElementById('sbsTableWrapper').classList.remove('hidden');
+            renderSbsTable();
+        }
+
+        function renderSbsTable() {
+            const tbody = document.getElementById('sbsTableBody');
+            tbody.innerHTML = '';
+            if (sbsCurrentRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-gray-400 font-bold">Is page par koi product nahi mila. Agar yeh Company/Blank page hai to "Skip Page &amp; Next" dabayein, ya "+ Add Row" se khud jodein.</td></tr>`;
+                return;
+            }
+            sbsCurrentRows.forEach((r, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50';
+                tr.innerHTML = `
+                    <td class="py-2 px-2">
+                        <div class="w-10 h-10 rounded-lg bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center shrink-0">
+                            ${r.image_url ? `<img src="${r.image_url}" class="w-full h-full object-contain">` : `<i class="fa-solid fa-image text-gray-300"></i>`}
+                        </div>
+                    </td>
+                    <td class="py-2 px-2"><input type="text" value="${(r.name || '').replace(/"/g, '&quot;')}" onchange="sbsCurrentRows[${idx}].name = this.value" class="w-full px-2 py-1 rounded-lg border border-gray-200 font-bold text-gray-900"></td>
+                    <td class="py-2 px-2"><input type="text" value="${(r.sku || '').replace(/"/g, '&quot;')}" onchange="sbsCurrentRows[${idx}].sku = this.value" class="w-24 px-2 py-1 rounded-lg border border-gray-200 font-mono"></td>
+                    <td class="py-2 px-2"><input type="text" value="${(r.size || '').replace(/"/g, '&quot;')}" onchange="sbsCurrentRows[${idx}].size = this.value" class="w-24 px-2 py-1 rounded-lg border border-gray-200"></td>
+                    <td class="py-2 px-2"><input type="number" step="0.01" value="${r.mrp || 0}" onchange="sbsCurrentRows[${idx}].mrp = parseFloat(this.value)||0" class="w-20 px-2 py-1 rounded-lg border border-gray-200 font-bold"></td>
+                    <td class="py-2 px-2"><input type="number" step="0.01" value="${r.price || 0}" onchange="sbsCurrentRows[${idx}].price = parseFloat(this.value)||0" class="w-20 px-2 py-1 rounded-lg border border-gray-200 font-bold text-emerald-700"></td>
+                    <td class="py-2 px-2 text-center">
+                        <button type="button" onclick="sbsCurrentRows.splice(${idx}, 1); renderSbsTable();" class="text-rose-500 hover:text-rose-700 p-1" title="Remove row">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function addBlankSbsRow() {
+            sbsCurrentRows.push({
+                name: 'New Product',
+                sku: `P${sbsCurrentPage}-${sbsCurrentRows.length + 1}`,
+                model_no: '',
+                category: 'Plumbing & Hardware',
+                size: 'Standard',
+                mrp: 0,
+                price: 0,
+                specifications: '',
+                image_url: '',
+                source_page: sbsCurrentPage
+            });
+            renderSbsTable();
+        }
+
+        function sbsPrevPage() {
+            if (sbsCurrentPage > 1) loadStepByStepPage(sbsCurrentPage - 1);
+        }
+
+        function sbsSkipAndNext() {
+            if (sbsCurrentPage < totalPdfPages) {
+                loadStepByStepPage(sbsCurrentPage + 1);
+            } else {
+                showToast('🎉 Sabhi pages complete ho gaye! Ab aap Excel (.xlsx) download kar sakte hain.', 'success');
+            }
+        }
+
+        function sbsApproveAndNext() {
+            if (sbsCurrentRows.length > 0) {
+                const formatted = sbsCurrentRows.map(r => ({
+                    product_name: r.name,
+                    item_code: r.sku,
+                    model_no: r.model_no,
+                    category: r.category,
+                    size: r.size,
+                    mrp: r.mrp,
+                    price: r.price,
+                    specifications: r.specifications,
+                    image_url: r.image_url
+                }));
+                const added = appendExtractedProductsToStaged(formatted, sbsCurrentPage);
+                updateSbsSavedCountBadge();
+                showToast(`✅ Page ${sbsCurrentPage} ke ${added} items Excel Sheet me Approve & Save ho gaye!`, 'success');
+            }
+            if (sbsCurrentPage < totalPdfPages) {
+                loadStepByStepPage(sbsCurrentPage + 1);
+            } else {
+                showToast('🎉 Aakhri page bhi approve ho gaya! Excel (.xlsx) download karein.', 'success');
+                downloadStagedExcelAsXlsx();
+            }
         }
     </script>
     @include('components.ai-copilot-widget')
