@@ -3096,12 +3096,43 @@ Before answering, count the products on the page and make sure \"total_products_
         $pageText = substr($request->input('page_text') ?? '', 0, 20000);
         $pageImage = $request->input('page_image');
 
+        // Fast heuristic pre-check: if text clearly looks like Company Profile / About Us / Cover / Index with ZERO price or product specs
+        $lowerText = strtolower(trim($pageText));
+        $noiseHits = 0;
+        foreach (['about us', 'company profile', 'our vision', 'our mission', 'chairman message', 'director message', 'all rights reserved', 'terms and conditions', 'terms & conditions', 'registered office', 'corporate office', 'dealer network', 'table of contents', 'index'] as $np) {
+            if (str_contains($lowerText, $np)) {
+                $noiseHits++;
+            }
+        }
+        $hasPriceOrSpec = preg_match('/(?:rs\.?|inr|₹|mrp|rate|price|\b\d+\s*(?:mm|inch|"|ft|ltr|kg|ml|gm)\b|\b\d{2,5}\s*\/-)/i', $pageText);
+        if ($noiseHits >= 2 && !$hasPriceOrSpec && strlen($lowerText) > 80) {
+            return response()->json([
+                'success' => true,
+                'is_product_page' => false,
+                'page' => $page,
+                'skip_reason' => 'Company Details / About Us / Index Page (Auto-Skipped)',
+                'total_detected' => 0,
+                'products' => [],
+                'message' => "⏭️ Page {$page} me sirf Company Details / Index hai, isliye skip kiya gaya."
+            ]);
+        }
+
         $prompt = <<<'PROMPT'
 You are an autonomous e-commerce cataloging engine specialized in sanitaryware, plumbing, faucets, tiles, and hardware catalogs.
 Look at this catalog page image and its extracted text.
+
+FIRST, decide if this is a PRODUCT CATALOG PAGE or a NON-PRODUCT PAGE (such as Cover Page, About Us, Company Profile, Vision/Mission, Certifications/ISO, Index/Contents, Dealer Network, Terms & Conditions, Back Cover, or Blank Page).
+If it is a NON-PRODUCT PAGE with no sellable products, return:
+{
+  "is_product_page": false,
+  "skip_reason": "Cover / Company Profile / Index / Blank Page",
+  "layout": { "brand": "", "category": "", "series": "" },
+  "products": []
+}
+
+If it IS a product page, extract EVERY product on this page:
 In many sanitaryware/hardware catalogs, text is NOT selectable because the entire page is an image/poster, and Model Names (e.g. 'Flora', 'Opal', 'Fusion', 'Matrix', 'Royal'), Cat Codes (e.g. 'Cat No: 4022', 'SKU-101'), and Prices (e.g. 'MRP ₹450', '380/-') are printed DIRECTLY ON THE IMAGE OR GRAPHIC BOX.
 
-Extract EVERY product on this page:
 1. VISUAL OCR & TEXT EXTRACTION:
    - Carefully read all text printed on or next to each product graphic (model names, series names, item codes, dimensions like 15mm / 1/2", and prices like 450/-).
    - If MRP or price is stamped inside the image graphic (e.g. in a circle, badge, or under the tap), read it accurately as a clean numeric value (e.g. 450).
@@ -3114,6 +3145,8 @@ Extract EVERY product on this page:
 
 Return ONLY valid JSON in this exact shape:
 {
+  "is_product_page": true,
+  "skip_reason": null,
   "layout": {
     "brand": "...",
     "category": "...",
@@ -3222,12 +3255,15 @@ PROMPT;
                 'page_image' => null,
                 'api_key' => $userKey
             ]);
-            // Generate basic items from lines
+            // Generate basic items from lines (skipping company/noise lines)
             $lines = array_filter(array_map('trim', explode("\n", $pageText)));
             $parsedProducts = [];
             $lineIdx = 1;
             foreach ($lines as $line) {
                 if (strlen($line) < 4) continue;
+                if (preg_match('/(about\s+us|company\s+profile|our\s+vision|our\s+mission|iso\s*\d+|all\s+rights\s+reserved|terms\s+and\s+conditions|www\.|gstin|cin\s*:|toll\s+free|registered\s+office)/i', $line)) {
+                    continue;
+                }
                 if (preg_match('/(\d+(?:\.\d+)?)/', $line, $m)) {
                     $num = (float)$m[1];
                     $mrp = ($num > 10 && $num < 50000) ? $num : 150;
@@ -3251,7 +3287,12 @@ PROMPT;
                     if ($lineIdx > 12) break;
                 }
             }
-            $parsed = ['layout' => ['category' => 'Plumbing & Hardware'], 'products' => $parsedProducts];
+            $parsed = [
+                'is_product_page' => count($parsedProducts) > 0,
+                'skip_reason' => count($parsedProducts) === 0 ? 'No products detected in text' : null,
+                'layout' => ['category' => 'Plumbing & Hardware'],
+                'products' => $parsedProducts
+            ];
             $provider = 'Local Intelligent Parser';
         } else {
             $cleanJson = trim($reply);
@@ -3267,39 +3308,92 @@ PROMPT;
             }
         }
 
-        if (!is_array($parsed) || empty($parsed['products'])) {
+        if (!is_array($parsed) || ($parsed['is_product_page'] ?? true) === false || empty($parsed['products'])) {
+            $skipReason = $parsed['skip_reason'] ?? 'Cover / Company Details / Empty Page (Skipped)';
             return response()->json([
-                'success' => false,
-                'message' => 'Is page par koi products detect nahi hue.',
-            ], 422);
+                'success' => true,
+                'is_product_page' => false,
+                'page' => $page,
+                'provider' => $provider ?? 'AI Vision',
+                'skip_reason' => $skipReason,
+                'total_detected' => 0,
+                'products' => [],
+                'message' => "⏭️ Page {$page} skipped: {$skipReason}",
+            ]);
         }
 
         $rawProducts = $parsed['products'];
         $userId = Auth::id() ?: 1;
 
-        // Perform Server-Side High-Res Image Cropping via CropHelper Python
+        // Perform Server-Side High-Res Image Cropping via CropHelper Python (with Pure PHP GD Fallback)
         $cropsOutputDir = storage_path('app/public/catalog/crops');
         if (!file_exists($cropsOutputDir)) {
             @mkdir($cropsOutputDir, 0777, true);
         }
 
-        $payloadFile = storage_path('app/crop_req_' . time() . '_' . rand(1000, 9999) . '.json');
-        file_put_contents($payloadFile, json_encode([
-            'page' => $page,
-            'page_image' => $pageImage,
-            'output_dir' => $cropsOutputDir,
-            'products' => $rawProducts
-        ]));
-
-        $pythonCmd = 'python ' . escapeshellarg(app_path('Services/CropHelper.py')) . ' ' . escapeshellarg($payloadFile);
-        $outputJson = shell_exec($pythonCmd);
-        @unlink($payloadFile);
-
         $processedProducts = $rawProducts;
-        if (!empty($outputJson)) {
-            $res = json_decode($outputJson, true);
-            if (isset($res['products']) && is_array($res['products'])) {
-                $processedProducts = $res['products'];
+        $pythonUsed = false;
+
+        if (file_exists(app_path('Services/CropHelper.py'))) {
+            $payloadFile = storage_path('app/crop_req_' . time() . '_' . rand(1000, 9999) . '.json');
+            file_put_contents($payloadFile, json_encode([
+                'page' => $page,
+                'page_image' => $pageImage,
+                'output_dir' => $cropsOutputDir,
+                'products' => $rawProducts
+            ]));
+
+            $pythonExec = (PHP_OS_FAMILY === 'Windows' && file_exists('C:\\Python313\\python.exe')) ? 'C:\\Python313\\python.exe' : 'python3';
+            $pythonCmd = $pythonExec . ' ' . escapeshellarg(app_path('Services/CropHelper.py')) . ' ' . escapeshellarg($payloadFile);
+            $outputJson = @shell_exec($pythonCmd);
+            @unlink($payloadFile);
+
+            if (!empty($outputJson)) {
+                $res = json_decode($outputJson, true);
+                if (isset($res['products']) && is_array($res['products'])) {
+                    $processedProducts = $res['products'];
+                    $pythonUsed = true;
+                }
+            }
+        }
+
+        // Pure PHP GD Cropping Fallback (works everywhere including Render Alpine without Python)
+        if (!$pythonUsed && function_exists('imagecreatefromstring') && !empty($pageImage)) {
+            $imgParts = explode(',', $pageImage, 2);
+            $rawBytes = @base64_decode($imgParts[1] ?? $pageImage);
+            $srcImg = $rawBytes ? @imagecreatefromstring($rawBytes) : false;
+            if ($srcImg) {
+                $imgW = imagesx($srcImg);
+                $imgH = imagesy($srcImg);
+                foreach ($processedProducts as $idx => &$prodItem) {
+                    $box = $prodItem['image_box_percent'] ?? null;
+                    if (is_array($box) && count($box) === 4) {
+                        $ymin = max(0, min(100, (float)$box[0]));
+                        $xmin = max(0, min(100, (float)$box[1]));
+                        $ymax = max(0, min(100, (float)$box[2]));
+                        $xmax = max(0, min(100, (float)$box[3]));
+
+                        $x = (int)round(($xmin / 100) * $imgW);
+                        $y = (int)round(($ymin / 100) * $imgH);
+                        $w = (int)round((($xmax - $xmin) / 100) * $imgW);
+                        $h = (int)round((($ymax - $ymin) / 100) * $imgH);
+
+                        if ($w >= 20 && $h >= 20) {
+                            $cropped = @imagecrop($srcImg, ['x' => $x, 'y' => $y, 'width' => $w, 'height' => $h]);
+                            if ($cropped) {
+                                $fname = 'crop_p' . $page . '_' . ($idx + 1) . '_' . time() . '_' . rand(100, 999) . '.jpg';
+                                $savePath = $cropsOutputDir . DIRECTORY_SEPARATOR . $fname;
+                                if (@imagejpeg($cropped, $savePath, 90)) {
+                                    $prodItem['image_filename'] = $fname;
+                                    $prodItem['image_url'] = 'storage/catalog/crops/' . $fname;
+                                }
+                                imagedestroy($cropped);
+                            }
+                        }
+                    }
+                }
+                unset($prodItem);
+                imagedestroy($srcImg);
             }
         }
 

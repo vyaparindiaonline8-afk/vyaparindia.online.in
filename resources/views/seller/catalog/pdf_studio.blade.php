@@ -9,6 +9,8 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <!-- Mozilla PDF.js for Native Client-Side PDF Rendering -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- SheetJS for Native .xlsx Excel Export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
         .crop-canvas-container {
             cursor: crosshair;
@@ -208,8 +210,20 @@
                         <!-- ⚡ NEW: 1-Click Autonomous Page Ingestion (Photos + Specs Auto-Crop & Extract) -->
                         <button type="button" onclick="openAiAutonomousPageModal()" id="btnHeaderAutonomousExtract" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white text-xs font-black transition flex items-center gap-1.5 shadow-md shadow-purple-600/30 active:scale-95 border border-purple-300/40 cursor-pointer" title="AI is page ki sabhi photos khud kaatega, naam/model/rate link karega aur examination grid dikhayega">
                             <i class="fa-solid fa-bolt text-amber-300 animate-pulse"></i>
-                            <span>⚡ 1-Click AI Page Extract</span>
+                            <span>⚡ Is Page ko AI Extract</span>
                             <span class="px-1.5 py-0.5 rounded-md text-[9px] bg-amber-400 text-slate-950 font-black">Photos + Text</span>
+                        </button>
+
+                        <!-- 📑 Manual All-Pages Grid Selector (Remove Company/Blank Pages, Send Selected to AI) -->
+                        <button type="button" onclick="openAllPagesGridModal()" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-700 hover:to-blue-800 text-white text-xs font-black transition flex items-center gap-1.5 shadow-md shadow-blue-600/25 active:scale-95 cursor-pointer" title="Sare pages ek sath dekhein, company/blank pages hatayein aur baki AI ko bhejein">
+                            <i class="fa-solid fa-table-cells-large text-sky-200"></i>
+                            <span>📑 Sare Pages Dekhein & Chunein</span>
+                        </button>
+
+                        <!-- 🚀 1-Click Auto All Pages -> Skip Noise & Download Excel (.xlsx) -->
+                        <button type="button" onclick="startAutonomousAllPagesScan()" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 text-white text-xs font-black transition flex items-center gap-1.5 shadow-md shadow-orange-500/30 active:scale-95 cursor-pointer" title="1-Click me poora PDF scan karein: Company details/blank pages auto-skip honge aur Excel (.xlsx) ban jayegi">
+                            <i class="fa-solid fa-robot text-white"></i>
+                            <span>🚀 1-Click Auto PDF &rarr; Excel</span>
                         </button>
 
                         <!-- 📥 Accumulated Staged Excel Sheet Badge & Trigger -->
@@ -946,9 +960,13 @@
                     <span>Clear Sheet</span>
                 </button>
                 <div class="flex items-center gap-2">
-                    <button type="button" onclick="downloadStagedExcelAsCsv()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-gray-100 text-emerald-800 font-bold text-xs border border-emerald-300 transition flex items-center gap-1.5 shadow-2xs cursor-pointer">
+                    <button type="button" onclick="downloadStagedExcelAsXlsx()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+                        <i class="fa-solid fa-file-excel text-amber-300"></i>
+                        <span>📥 Download Excel (.xlsx)</span>
+                    </button>
+                    <button type="button" onclick="downloadStagedExcelAsCsv()" class="px-3 py-2 rounded-xl bg-white hover:bg-gray-100 text-emerald-800 font-bold text-xs border border-emerald-300 transition flex items-center gap-1.5 shadow-2xs cursor-pointer">
                         <i class="fa-solid fa-download text-emerald-600"></i>
-                        <span>📥 Download CSV</span>
+                        <span>CSV</span>
                     </button>
                     <button type="button" onclick="openStagedInExcelMapper()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs shadow-md transition flex items-center gap-1.5 active:scale-95 cursor-pointer">
                         <i class="fa-solid fa-table-cells text-amber-300"></i>
@@ -3084,6 +3102,444 @@
                 restoreStagedSheetFromBackend();
             } catch (e) {}
         });
+    </script>
+
+    <!-- 📑 ALL PAGES GRID SELECTOR & BATCH AI EXCEL ENGINE MODAL -->
+    <div id="allPagesGridModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs hidden items-center justify-center z-50 p-3 sm:p-6">
+        <div class="bg-white rounded-3xl max-w-6xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
+            <!-- Modal Header -->
+            <div class="px-5 py-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-lg text-amber-300">
+                        <i class="fa-solid fa-table-cells-large"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-black text-sm sm:text-base">📑 Sare Pages Ek Sath Dekhein & Unwanted Pages Hatayein</h3>
+                        <p class="text-[11px] text-slate-300">Company details, cover ya khali pages ko uncheck karein — sirf chune hue pages AI ko jayenge!</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeAllPagesGridModal()" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Controls Bar -->
+            <div class="px-5 py-3 bg-slate-50 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+                    <button type="button" onclick="gridSelectAll(true)" class="px-3 py-1.5 rounded-xl bg-white border border-gray-300 hover:bg-gray-100 text-gray-800 transition">
+                        ✅ Sab Chunein
+                    </button>
+                    <button type="button" onclick="gridSelectAll(false)" class="px-3 py-1.5 rounded-xl bg-white border border-gray-300 hover:bg-gray-100 text-gray-800 transition">
+                        ⬜ Sab Hatayein
+                    </button>
+                    <button type="button" onclick="gridAutoFilterNoise()" class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-900 transition">
+                        🤖 Company / Khali Pages Auto-Hatayein
+                    </button>
+                </div>
+                <div class="text-xs font-black text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-xl border border-indigo-200" id="gridSelectedCountLabel">
+                    0 Pages Selected
+                </div>
+            </div>
+
+            <!-- Progress Bar (hidden until batch starts) -->
+            <div id="batchAiProgressPanel" class="hidden px-5 py-3.5 bg-indigo-50 border-b border-indigo-200 space-y-2 shrink-0">
+                <div class="flex items-center justify-between text-xs font-black text-indigo-950">
+                    <span id="batchAiStatusText">AI scanning pages...</span>
+                    <span id="batchAiPercentText">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-indigo-200 rounded-full overflow-hidden">
+                    <div id="batchAiProgressBar" class="h-full bg-gradient-to-r from-indigo-600 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-4 text-[11px] font-bold text-slate-700" id="batchAiStatsLine">
+                    <span>📦 Extracted: <b id="batchExtractedCount">0</b></span>
+                    <span>⏭️ Skipped (Noise/Empty): <b id="batchSkippedCount">0</b></span>
+                </div>
+            </div>
+
+            <!-- Pages Thumbnail Grid -->
+            <div id="allPagesGridContainer" class="flex-1 overflow-y-auto p-5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 bg-slate-100">
+                <!-- Thumbnails rendered dynamically -->
+            </div>
+
+            <!-- Footer Actions -->
+            <div class="px-5 py-3.5 bg-white border-t border-gray-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <span class="text-[11px] text-gray-500 font-medium">
+                    💡 Tip: Har page se Product Name, Code, Size, MRP, Rate aur Cropped Photo URL Excel me aayega.
+                </span>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeAllPagesGridModal()" class="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold">
+                        Band Karein
+                    </button>
+                    <button type="button" id="btnRunBatchAiScan" onclick="runBatchAiScanFromGrid()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-700 hover:to-emerald-700 text-white font-black text-xs shadow-lg transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
+                        <span>🚀 Selected Pages AI ko Bhejein & Excel Banayein</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let gridPageStates = {}; // pageNum -> { selected: bool, isLikelyNoise: bool, reason: string }
+        let isBatchScanning = false;
+
+        function isLikelyCompanyOrEmptyText(text) {
+            const clean = (text || '').trim().toLowerCase();
+            if (clean.length < 15) return { noise: true, reason: 'Khali / Image-Only Page' };
+            const noisePatterns = [
+                'about us', 'company profile', 'our vision', 'our mission',
+                'chairman message', 'director message', 'all rights reserved',
+                'terms and conditions', 'terms & conditions', 'registered office',
+                'corporate office', 'dealer network', 'table of contents'
+            ];
+            let hits = 0;
+            noisePatterns.forEach(p => { if (clean.includes(p)) hits++; });
+            const hasPrice = /(?:rs\.?|inr|₹|mrp|rate|price|\b\d+\s*(?:mm|inch|"|ft|ltr|kg|ml)\b|\b\d{2,5}\s*\/-)/i.test(clean);
+            if (hits >= 2 && !hasPrice) {
+                return { noise: true, reason: 'Company Profile / About Us' };
+            }
+            return { noise: false, reason: '' };
+        }
+
+        async function openAllPagesGridModal() {
+            if (!currentPdfDoc) {
+                alert('Pehle koi PDF file open karein!');
+                document.getElementById('pdfFileInput')?.click();
+                return;
+            }
+            const modal = document.getElementById('allPagesGridModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const container = document.getElementById('allPagesGridContainer');
+            container.innerHTML = '';
+            gridPageStates = {};
+
+            for (let p = 1; p <= totalPdfPages; p++) {
+                const card = document.createElement('div');
+                card.id = `grid_page_card_${p}`;
+                card.className = 'relative bg-white rounded-2xl border-2 border-indigo-500 p-2 shadow-xs cursor-pointer transition hover:shadow-md flex flex-col gap-2';
+                card.onclick = () => toggleGridPage(p);
+                card.innerHTML = `
+                    <div class="flex items-center justify-between text-xs font-black px-1">
+                        <span class="text-gray-800">Page ${p}</span>
+                        <input type="checkbox" id="grid_chk_${p}" checked class="w-4 h-4 accent-indigo-600 pointer-events-none">
+                    </div>
+                    <div class="w-full aspect-[3/4] bg-slate-50 rounded-xl overflow-hidden flex items-center justify-center border border-gray-100">
+                        <canvas id="grid_canvas_${p}" class="max-w-full max-h-full object-contain"></canvas>
+                    </div>
+                    <div id="grid_badge_${p}" class="text-[10px] font-bold text-center px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 truncate">
+                        ⏳ Loading...
+                    </div>
+                `;
+                container.appendChild(card);
+                gridPageStates[p] = { selected: true, isLikelyNoise: false, reason: '' };
+            }
+            updateGridSelectedCount();
+
+            // Render thumbnails & analyze text asynchronously
+            for (let p = 1; p <= totalPdfPages; p++) {
+                try {
+                    const page = await currentPdfDoc.getPage(p);
+                    const viewport = page.getViewport({ scale: 0.35 });
+                    const canvas = document.getElementById(`grid_canvas_${p}`);
+                    if (canvas) {
+                        canvas.width = viewport.width;
+                        canvas.height = viewport.height;
+                        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+                    }
+                    const textContent = await page.getTextContent();
+                    const pageText = textContent.items.map(i => i.str).join(' ');
+                    const check = isLikelyCompanyOrEmptyText(pageText);
+                    const badge = document.getElementById(`grid_badge_${p}`);
+                    if (check.noise) {
+                        gridPageStates[p].isLikelyNoise = true;
+                        gridPageStates[p].reason = check.reason;
+                        if (badge) {
+                            badge.className = 'text-[10px] font-bold text-center px-2 py-1 rounded-lg bg-amber-50 text-amber-800 truncate';
+                            badge.textContent = `⚠️ ${check.reason}`;
+                        }
+                    } else {
+                        if (badge) {
+                            badge.className = 'text-[10px] font-bold text-center px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 truncate';
+                            badge.textContent = '✅ Product Page';
+                        }
+                    }
+                } catch (e) {}
+            }
+        }
+
+        function closeAllPagesGridModal() {
+            if (isBatchScanning && !confirm('AI scan abhi chal raha hai. Kya aap modal band karna chahte hain?')) return;
+            const modal = document.getElementById('allPagesGridModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function toggleGridPage(p) {
+            if (!gridPageStates[p]) return;
+            gridPageStates[p].selected = !gridPageStates[p].selected;
+            syncGridCardVisual(p);
+            updateGridSelectedCount();
+        }
+
+        function syncGridCardVisual(p) {
+            const selected = gridPageStates[p]?.selected;
+            const card = document.getElementById(`grid_page_card_${p}`);
+            const chk = document.getElementById(`grid_chk_${p}`);
+            if (chk) chk.checked = selected;
+            if (card) {
+                if (selected) {
+                    card.classList.add('border-indigo-500', 'opacity-100');
+                    card.classList.remove('border-gray-200', 'opacity-50', 'grayscale');
+                } else {
+                    card.classList.remove('border-indigo-500', 'opacity-100');
+                    card.classList.add('border-gray-200', 'opacity-50', 'grayscale');
+                }
+            }
+        }
+
+        function gridSelectAll(val) {
+            for (let p = 1; p <= totalPdfPages; p++) {
+                if (gridPageStates[p]) {
+                    gridPageStates[p].selected = val;
+                    syncGridCardVisual(p);
+                }
+            }
+            updateGridSelectedCount();
+        }
+
+        function gridAutoFilterNoise() {
+            let skipped = 0;
+            for (let p = 1; p <= totalPdfPages; p++) {
+                if (gridPageStates[p]?.isLikelyNoise && gridPageStates[p].reason === 'Company Profile / About Us') {
+                    gridPageStates[p].selected = false;
+                    skipped++;
+                } else if (gridPageStates[p]) {
+                    gridPageStates[p].selected = true;
+                }
+                syncGridCardVisual(p);
+            }
+            updateGridSelectedCount();
+            showToast(`${skipped} Company Profile pages uncheck kar diye gaye!`, 'info');
+        }
+
+        function updateGridSelectedCount() {
+            const count = Object.values(gridPageStates).filter(s => s.selected).length;
+            const label = document.getElementById('gridSelectedCountLabel');
+            if (label) label.textContent = `${count} / ${totalPdfPages} Pages Selected`;
+        }
+
+        async function extractSinglePageViaAi(pageNum) {
+            const page = await currentPdfDoc.getPage(pageNum);
+            const viewport = page.getViewport({ scale: 1.8 });
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = viewport.width;
+            offCanvas.height = viewport.height;
+            await page.render({ canvasContext: offCanvas.getContext('2d'), viewport }).promise;
+            const pageImage = offCanvas.toDataURL('image/jpeg', 0.85);
+
+            const textContent = await page.getTextContent();
+            const pageText = textContent.items.map(i => i.str).join('\n');
+
+            const customKey = localStorage.getItem('vyapar_ai_key') || '';
+            const res = await fetch("{{ route('seller.catalog.pdf_studio.ai_extract_page_products') }}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken
+                },
+                body: JSON.stringify({
+                    page: pageNum,
+                    page_text: pageText,
+                    page_image: pageImage,
+                    api_key: customKey
+                })
+            });
+            return await res.json();
+        }
+
+        function appendExtractedProductsToStaged(products, pageNum) {
+            if (!Array.isArray(products) || products.length === 0) return 0;
+            let staged = [];
+            try { staged = JSON.parse(localStorage.getItem('vyapar_staged_excel_rows') || '[]'); } catch(e) { staged = []; }
+
+            products.forEach(p => {
+                staged.push({
+                    name: p.product_name || p.name || 'Product',
+                    sku: p.item_code || p.sku || '',
+                    model_no: p.model_no || '',
+                    category: p.category || 'Plumbing & Hardware',
+                    size: p.size || 'Standard',
+                    mrp: parseFloat(p.mrp) || 0,
+                    price: parseFloat(p.price) || 0,
+                    specifications: p.specifications || '',
+                    image_url: p.image_url || '',
+                    source_page: pageNum
+                });
+            });
+
+            localStorage.setItem('vyapar_staged_excel_rows', JSON.stringify(staged));
+            if (typeof updateStagedExcelHeaderBadge === 'function') updateStagedExcelHeaderBadge();
+            if (typeof syncStagedSheetToBackend === 'function') syncStagedSheetToBackend();
+            return products.length;
+        }
+
+        async function processPagesListWithAi(pageNumbers) {
+            if (!pageNumbers || pageNumbers.length === 0) {
+                alert('Kam se kam 1 page select karein!');
+                return;
+            }
+            isBatchScanning = true;
+            const panel = document.getElementById('batchAiProgressPanel');
+            const bar = document.getElementById('batchAiProgressBar');
+            const statusText = document.getElementById('batchAiStatusText');
+            const pctText = document.getElementById('batchAiPercentText');
+            const extCountEl = document.getElementById('batchExtractedCount');
+            const skipCountEl = document.getElementById('batchSkippedCount');
+            const btnRun = document.getElementById('btnRunBatchAiScan');
+
+            if (panel) panel.classList.remove('hidden');
+            if (btnRun) btnRun.disabled = true;
+
+            let totalExtracted = 0;
+            let totalSkipped = 0;
+
+            for (let i = 0; i < pageNumbers.length; i++) {
+                const pNum = pageNumbers[i];
+                const pct = Math.round(((i) / pageNumbers.length) * 100);
+                if (bar) bar.style.width = `${pct}%`;
+                if (pctText) pctText.textContent = `${pct}%`;
+                if (statusText) statusText.textContent = `🤖 AI Page ${pNum} padh raha hai (Photo + Text)... (${i + 1}/${pageNumbers.length})`;
+
+                try {
+                    const data = await extractSinglePageViaAi(pNum);
+                    if (data && data.success && data.is_product_page !== false && Array.isArray(data.products) && data.products.length > 0) {
+                        const added = appendExtractedProductsToStaged(data.products, pNum);
+                        totalExtracted += added;
+                        const badge = document.getElementById(`grid_badge_${pNum}`);
+                        if (badge) {
+                            badge.className = 'text-[10px] font-black text-center px-2 py-1 rounded-lg bg-emerald-600 text-white truncate';
+                            badge.textContent = `✅ ${added} Items Extracted`;
+                        }
+                    } else {
+                        totalSkipped++;
+                        const badge = document.getElementById(`grid_badge_${pNum}`);
+                        if (badge) {
+                            badge.className = 'text-[10px] font-bold text-center px-2 py-1 rounded-lg bg-gray-200 text-gray-600 truncate';
+                            badge.textContent = `⏭️ Skipped (${data?.skip_reason || 'No products'})`;
+                        }
+                    }
+                } catch (err) {
+                    totalSkipped++;
+                }
+
+                if (extCountEl) extCountEl.textContent = totalExtracted;
+                if (skipCountEl) skipCountEl.textContent = totalSkipped;
+            }
+
+            if (bar) bar.style.width = '100%';
+            if (pctText) pctText.textContent = '100%';
+            if (statusText) statusText.textContent = `🎉 Scan Complete! ${totalExtracted} Products Excel Sheet me add ho gaye (${totalSkipped} non-product pages skipped).`;
+            if (btnRun) btnRun.disabled = false;
+            isBatchScanning = false;
+
+            if (totalExtracted > 0) {
+                downloadStagedExcelAsXlsx();
+                showToast(`🎉 ${totalExtracted} products ki Excel (.xlsx) sheet taiyar ho gayi!`, 'success');
+            } else {
+                alert('Chune hue pages par koi product data nahi mila. Kripya AI Key check karein ya manual crop use karein.');
+            }
+        }
+
+        async function runBatchAiScanFromGrid() {
+            const selectedPages = [];
+            for (let p = 1; p <= totalPdfPages; p++) {
+                if (gridPageStates[p]?.selected) selectedPages.push(p);
+            }
+            await processPagesListWithAi(selectedPages);
+        }
+
+        async function startAutonomousAllPagesScan() {
+            if (!currentPdfDoc) {
+                alert('Pehle koi PDF file open karein!');
+                document.getElementById('pdfFileInput')?.click();
+                return;
+            }
+            await openAllPagesGridModal();
+            gridAutoFilterNoise();
+            const selectedPages = [];
+            for (let p = 1; p <= totalPdfPages; p++) {
+                if (gridPageStates[p]?.selected) selectedPages.push(p);
+            }
+            await processPagesListWithAi(selectedPages);
+        }
+
+        async function openAiAutonomousPageModal() {
+            if (!currentPdfDoc) {
+                alert('Pehle koi PDF file open karein!');
+                document.getElementById('pdfFileInput')?.click();
+                return;
+            }
+            const btn = document.getElementById('btnHeaderAutonomousExtract');
+            const origHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>AI Scanning Page...</span>';
+            }
+            try {
+                const data = await extractSinglePageViaAi(currentPdfPage);
+                if (data && data.success && data.is_product_page !== false && Array.isArray(data.products) && data.products.length > 0) {
+                    const added = appendExtractedProductsToStaged(data.products, currentPdfPage);
+                    showToast(`🎉 Page ${currentPdfPage} se ${added} products (Photos + Text) Staged Excel Sheet me jud gaye!`, 'success');
+                    if (typeof openStagedExcelModal === 'function') openStagedExcelModal();
+                } else {
+                    alert(data?.message || `Page ${currentPdfPage} par koi product nahi mila (Company details / Blank page skipped).`);
+                }
+            } catch (e) {
+                alert('AI Page Extract me error aaya. Kripya dubara try karein.');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+            }
+        }
+
+        function downloadStagedExcelAsXlsx() {
+            let staged = [];
+            try { staged = JSON.parse(localStorage.getItem('vyapar_staged_excel_rows') || '[]'); } catch(e) { staged = []; }
+            if (staged.length === 0) {
+                alert('Excel download karne ke liye Staged Sheet me koi items nahi hain.');
+                return;
+            }
+
+            if (typeof XLSX === 'undefined') {
+                if (typeof downloadStagedExcelAsCsv === 'function') downloadStagedExcelAsCsv();
+                return;
+            }
+
+            const sheetRows = staged.map((r, idx) => ({
+                'S.No': idx + 1,
+                'ITAM CODE (SKU)': r.sku || r.item_code || '',
+                'MODEL NO': r.model_no || '',
+                'PRODUCT NAME': r.name || r.product_name || '',
+                'CATEGORY': r.category || 'Plumbing & Hardware',
+                'SIZE': r.size || 'Standard',
+                'MRP': parseFloat(r.mrp) || 0,
+                'SELLING PRICE': parseFloat(r.price) || 0,
+                'SPECIFICATIONS': r.specifications || '',
+                'IMAGE URL': r.image_url || '',
+                'PDF PAGE': r.source_page || ''
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(sheetRows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'AI Extracted Catalog');
+            XLSX.writeFile(wb, `VyaparIndia_AI_Catalog_${Date.now()}.xlsx`);
+            showToast('📊 Real Excel (.xlsx) file download ho gayi!', 'success');
+        }
     </script>
     @include('components.ai-copilot-widget')
 </body>
