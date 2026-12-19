@@ -28,14 +28,17 @@ class DashboardController extends Controller
         $myProducts = Auth::user()->products()->with(['variants', 'category'])->latest()->take(12)->get();
 
         // 🧠 AI Catalog Health & Quality Audit (Dedicated per profile, runs automatically once)
-        $catalogHealth = \App\Models\CatalogHealthAudit::where('user_id', $sellerId)->first();
-        if (!$catalogHealth) {
-            try {
-                $engine = new \App\Services\AiCatalogHealthEngine();
-                $catalogHealth = $engine->auditSeller($sellerId, false);
-            } catch (\Throwable $e) {
-                $catalogHealth = null;
+        $catalogHealth = null;
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('catalog_health_audits')) {
+                $catalogHealth = \App\Models\CatalogHealthAudit::where('user_id', $sellerId)->first();
+                if (!$catalogHealth) {
+                    $engine = new \App\Services\AiCatalogHealthEngine();
+                    $catalogHealth = $engine->auditSeller($sellerId, false);
+                }
             }
+        } catch (\Throwable $e) {
+            $catalogHealth = null;
         }
 
         return view('seller.dashboard', compact(
