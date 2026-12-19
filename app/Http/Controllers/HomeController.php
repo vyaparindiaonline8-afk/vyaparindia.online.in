@@ -9,29 +9,40 @@ use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
-    public function index()
+    public function index(Request $request, \App\Services\CustomerPersonalizationService $personalization)
     {
         $categories = Category::withCount('products')->orderBy('name')->get();
         $products = Product::with(['seller.sellerProfile', 'seller.sellerPage', 'category'])->latest()->take(16)->get();
         $featuredSellers = User::whereHas('sellerProfile')->with(['sellerProfile', 'sellerPage'])->take(8)->get();
 
-        return view('public.home', compact('products', 'categories', 'featuredSellers'));
+        $personalizedFeed = $personalization->getPersonalizedFeed($request, 8);
+
+        return view('public.home', compact('products', 'categories', 'featuredSellers', 'personalizedFeed'));
     }
 
-    public function showProduct(Product $product)
+    public function showProduct(Request $request, Product $product, \App\Services\CustomerPersonalizationService $personalization)
     {
         $product->load(['variants', 'seller.sellerProfile', 'seller.sellerPage', 'category']);
         $product->recordView(auth()->id(), request()->ip(), request()->userAgent());
+        $personalization->trackEvent($request, 'product_view', ['product' => $product]);
         $similarProducts = $product->similarProducts(4);
         return view('public.product', compact('product', 'similarProducts'));
     }
 
-    public function search(Request $request)
+    public function search(Request $request, \App\Services\CustomerPersonalizationService $personalization)
     {
         $query = $request->input('query');
         $categoryId = $request->input('category_id');
         $categoryName = trim($request->input('category', ''));
         $location = trim($request->input('location', ''));
+
+        if (!empty($query) || !empty($categoryId) || !empty($location)) {
+            $personalization->trackEvent($request, 'search', [
+                'query' => $query ?: $categoryName,
+                'category_id' => $categoryId ? (int)$categoryId : null,
+                'location' => $location,
+            ]);
+        }
 
         $categories = Category::withCount('products')->orderBy('name')->get();
 

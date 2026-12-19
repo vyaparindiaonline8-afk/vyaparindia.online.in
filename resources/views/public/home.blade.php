@@ -241,6 +241,79 @@
 
         </div>
 
+        @if(!empty($personalizedFeed['has_history']))
+            <!-- 🧠 Smart Returning Visitor Personalization Feed -->
+            <div class="bg-gradient-to-br from-indigo-50/70 via-white to-emerald-50/50 rounded-3xl border border-indigo-200 p-5 sm:p-7 space-y-6 shadow-xs">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black uppercase tracking-wider mb-1">
+                            <i class="fa-solid fa-sparkles text-amber-300"></i> Smart AI Feed
+                        </div>
+                        <h2 class="text-lg sm:text-xl font-black text-gray-900">✨ आपकी पसंद के अनुसार (Recommended For You)</h2>
+                        <p class="text-xs text-gray-500">आपके पिछले देखे गए प्रोडक्ट्स, दुकानों, पसंदीदा रंग और विशलिस्ट के आधार पर तैयार</p>
+                    </div>
+                    @if(!empty($personalizedFeed['top_colors']) || !empty($personalizedFeed['top_brands']))
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            @foreach($personalizedFeed['top_colors'] ?? [] as $clr)
+                                <span class="px-2.5 py-1 rounded-full bg-white border border-indigo-200 text-[10px] font-black text-indigo-800">🎨 {{ $clr }}</span>
+                            @endforeach
+                            @foreach($personalizedFeed['top_brands'] ?? [] as $brd)
+                                <span class="px-2.5 py-1 rounded-full bg-white border border-emerald-200 text-[10px] font-black text-emerald-800">🏷️ {{ $brd }}</span>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+
+                @if(!empty($personalizedFeed['visited_shops']))
+                    <div class="space-y-2">
+                        <h3 class="text-xs font-black text-gray-700 uppercase tracking-wider">🏪 आपकी देखी हुई दुकानें (Recently Visited Shops)</h3>
+                        <div class="flex flex-wrap gap-2.5">
+                            @foreach($personalizedFeed['visited_shops'] as $vs)
+                                <a href="{{ route('minisite.show', $vs['slug']) }}" class="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white border border-gray-200 hover:border-indigo-400 shadow-2xs transition text-xs font-bold text-gray-800">
+                                    <i class="fa-solid fa-store text-indigo-600"></i>
+                                    <span>{{ $vs['title'] }}</span>
+                                    @if(!empty($vs['city']))
+                                        <span class="text-[10px] text-gray-400">({{ $vs['city'] }})</span>
+                                    @endif
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                @if(!empty($personalizedFeed['recommended_products']) && $personalizedFeed['recommended_products']->isNotEmpty())
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                        @foreach($personalizedFeed['recommended_products']->take(8) as $recProd)
+                            <a href="{{ route('public.product', $recProd->id) }}" class="bg-white rounded-2xl border border-gray-200 hover:border-indigo-400 p-3 shadow-2xs hover:shadow-md transition flex flex-col justify-between gap-2">
+                                <div class="aspect-square rounded-xl bg-gray-50 overflow-hidden flex items-center justify-center">
+                                    <img src="{{ $recProd->image_url ?? '/images/placeholder-product.png' }}" alt="{{ $recProd->name }}" class="w-full h-full object-contain">
+                                </div>
+                                <div class="space-y-1">
+                                    <div class="text-[10px] font-bold text-indigo-600 truncate">{{ $recProd->category?->name ?? 'Hardware' }}</div>
+                                    <div class="text-xs font-black text-gray-900 line-clamp-2">{{ $recProd->name }}</div>
+                                    <div class="text-sm font-black text-emerald-700">₹{{ number_format($recProd->price, 2) }}</div>
+                                </div>
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if(!empty($personalizedFeed['recently_viewed_products']) && $personalizedFeed['recently_viewed_products']->isNotEmpty())
+                    <div class="space-y-2 pt-2 border-t border-indigo-100">
+                        <h3 class="text-xs font-black text-gray-700 uppercase tracking-wider">👀 आपने पिछली बार देखा था (Recently Viewed)</h3>
+                        <div class="flex items-center gap-3 overflow-x-auto pb-1">
+                            @foreach($personalizedFeed['recently_viewed_products']->take(6) as $rvProd)
+                                <a href="{{ route('public.product', $rvProd->id) }}" class="min-w-[160px] max-w-[160px] bg-white rounded-2xl border border-gray-200 hover:border-indigo-400 p-2.5 shadow-2xs transition shrink-0">
+                                    <div class="text-[11px] font-bold text-gray-900 truncate">{{ $rvProd->name }}</div>
+                                    <div class="text-xs font-black text-emerald-700 mt-0.5">₹{{ number_format($rvProd->price, 2) }}</div>
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            </div>
+        @endif
+
         <!-- Featured Local Shops / Sellers Section -->
         @if($featuredSellers->isNotEmpty())
             <div class="space-y-4">

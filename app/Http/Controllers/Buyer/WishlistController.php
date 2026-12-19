@@ -41,6 +41,9 @@ class WishlistController extends Controller
                 'user_id' => $userId,
                 'product_id' => $product->id,
             ]);
+            app(\App\Services\CustomerPersonalizationService::class)->trackEvent($request, 'wishlist_add', [
+                'product' => $product,
+            ]);
             $status = 'added';
             $message = 'Item added to your wishlist! ❤️';
         }

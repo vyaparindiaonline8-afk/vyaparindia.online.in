@@ -669,6 +669,11 @@ class MiniSiteController extends Controller
         if (!Auth::check() || Auth::id() !== $sellerPage->user_id) {
             $sellerPage->increment('visits_count');
         }
+        try {
+            app(\App\Services\CustomerPersonalizationService::class)->trackEvent(request(), 'shop_visit', [
+                'seller_page' => $sellerPage,
+            ]);
+        } catch (\Throwable $e) {}
 
         $products = $sellerPage->user->products()->with(['variants', 'category', 'images'])->latest()->take(12)->get();
         $totalProducts = $sellerPage->user->products()->count();
@@ -833,6 +838,12 @@ class MiniSiteController extends Controller
     {
         $product = $sellerPage->user->products()->with(['images', 'variants', 'pricingTiers', 'reviews'])->where('slug', $productSlug)->firstOrFail();
         $product->recordView(Auth::id(), request()->ip(), request()->userAgent());
+        try {
+            app(\App\Services\CustomerPersonalizationService::class)->trackEvent(request(), 'product_view', [
+                'product' => $product,
+                'seller_page' => $sellerPage,
+            ]);
+        } catch (\Throwable $e) {}
         $relatedProducts = $product->similarProducts(4);
         
         $reviews = $product->reviews()->latest()->get();
