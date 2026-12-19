@@ -157,10 +157,11 @@
                     <a href="{{ route('minisite.contact', $sellerPage->slug) }}" class="hover:text-brand-custom transition-colors {{ request()->routeIs('minisite.contact') ? 'text-brand-custom' : '' }}">Contact & About</a>
                 </nav>
 
-                <!-- Search Bar (Desktop) -->
+                <!-- Search Bar (Desktop) with Blinkit Instant Search -->
                 <form action="{{ route('minisite.products', $sellerPage->slug) }}" method="GET" class="hidden lg:flex items-center relative flex-1 max-w-xs">
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Search products in this store..." class="w-full pl-9 pr-4 py-1.5 text-xs bg-gray-100 border border-transparent rounded-full focus:bg-white focus:border-gray-300 focus:outline-none transition-all">
+                    <input type="text" name="search" id="minisiteSearchInput" autocomplete="off" oninput="runMinisiteInstantSearch(this.value)" value="{{ request('search') }}" placeholder="Search products in this store..." class="w-full pl-9 pr-4 py-1.5 text-xs bg-gray-100 border border-transparent rounded-full focus:bg-white focus:border-gray-300 focus:outline-none transition-all">
                     <i class="fa-solid fa-magnifying-glass absolute left-3 text-gray-400 text-xs"></i>
+                    <div id="minisiteInstantDropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 max-h-80 overflow-y-auto divide-y divide-gray-100"></div>
                 </form>
 
                 <!-- Actions: Share + WhatsApp + Dashboard + Cart -->
@@ -223,6 +224,26 @@
             </a>
         </div>
     </header>
+
+    @php
+        $blinkitSuiteEnabled = ($sellerPage->business_settings['enable_blinkit_suite'] ?? true);
+    @endphp
+
+    @if($blinkitSuiteEnabled)
+        <!-- ⚡ Blinkit-Level Express GPS Delivery Bar (Premium Mini-Site Feature) -->
+        <div class="bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 text-slate-950 px-4 py-1.5 border-b border-amber-400/50 text-xs">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 font-black">
+                    <span class="px-2 py-0.5 rounded-md bg-slate-950 text-amber-300 text-[10px] uppercase">⚡ Express</span>
+                    <span id="minisiteBlinkitEtaText">डिलीवरी 25-35 मिनट में • {{ $sellerPage->page_title }} ({{ $sellerPage->city ?? 'Local' }})</span>
+                </div>
+                <button type="button" onclick="detectMinisiteBlinkitGps()" class="px-2.5 py-0.5 rounded-lg bg-slate-950 hover:bg-slate-800 text-white text-[10px] font-black transition flex items-center gap-1 cursor-pointer">
+                    <i class="fa-solid fa-location-crosshairs text-amber-400"></i>
+                    <span>📍 Live डिलीवरी समय देखें</span>
+                </button>
+            </div>
+        </div>
+    @endif
 
     @auth
         @if(Auth::user()->is_seller())
@@ -437,6 +458,17 @@
                 <div class="flex-1 overflow-y-auto px-6 py-4" id="cart-items-container">
                     <!-- Populated by JavaScript -->
                 </div>
+
+                <!-- ⚡ Blinkit Smart Cart Cross-Sell ("ये भी साथ लें") -->
+                @if($sellerPage->business_settings['enable_blinkit_suite'] ?? true)
+                    <div id="minisite-cart-addons-box" class="hidden px-6 py-3 bg-indigo-50/70 border-t border-indigo-100 space-y-2">
+                        <div class="text-[11px] font-black text-indigo-950 flex items-center gap-1.5">
+                            <i class="fa-solid fa-wand-magic-sparkles text-indigo-600"></i>
+                            <span>⚡ ये भी साथ लें (Frequently Bought Together)</span>
+                        </div>
+                        <div id="minisite-cart-addons-list" class="flex items-center gap-2.5 overflow-x-auto pb-1"></div>
+                    </div>
+                @endif
 
                 <!-- 🍽️ Food & Dining / Retail Order Service Mode Selector -->
                 @php
@@ -1028,6 +1060,10 @@
                     container.innerHTML = html;
                 }
             }
+
+            if (typeof loadMinisiteCartAddons === 'function') {
+                loadMinisiteCartAddons(cart);
+            }
         }
 
         function detectCustomerDeliveryGps() {
@@ -1557,6 +1593,119 @@
             </div>
         </div>
     @endif
+    @if($sellerPage->business_settings['enable_blinkit_suite'] ?? true)
+        <script>
+            async function detectMinisiteBlinkitGps() {
+                const txt = document.getElementById('minisiteBlinkitEtaText');
+                if (!navigator.geolocation || !txt) return;
+                txt.textContent = '📍 डिलीवरी दूरी व समय जांचा जा रहा है...';
+                navigator.geolocation.getCurrentPosition(async (pos) => {
+                    try {
+                        const res = await fetch(`{{ route('api.blinkit.nearest_store') }}?seller_page_id={{ $sellerPage->id }}&lat=${pos.coords.latitude}&lng=${pos.coords.longitude}`);
+                        const data = await res.json();
+                        if (data.success && data.badge_text) {
+                            txt.textContent = data.badge_text;
+                        }
+                    } catch (e) {}
+                }, () => {
+                    txt.textContent = '⚡ एक्सप्रेस डिलीवरी 25-35 मिनट में • {{ $sellerPage->page_title }}';
+                });
+            }
+
+            let msSearchTimer = null;
+            function runMinisiteInstantSearch(q) {
+                clearTimeout(msSearchTimer);
+                const dd = document.getElementById('minisiteInstantDropdown');
+                if (!dd) return;
+                if (!q || q.trim().length < 2) {
+                    dd.classList.add('hidden');
+                    dd.innerHTML = '';
+                    return;
+                }
+                msSearchTimer = setTimeout(async () => {
+                    try {
+                        const res = await fetch(`{{ route('api.blinkit.instant_search') }}?seller_id={{ $sellerPage->user_id }}&slug={{ $sellerPage->slug }}&q=${encodeURIComponent(q.trim())}`);
+                        const data = await res.json();
+                        const items = data.items || [];
+                        if (items.length === 0) {
+                            dd.classList.add('hidden');
+                            return;
+                        }
+                        dd.innerHTML = items.map(it => `
+                            <a href="${it.url}" class="flex items-center gap-2.5 p-2 hover:bg-indigo-50 transition">
+                                <img src="${it.image_url}" class="w-9 h-9 rounded-lg object-contain bg-gray-50 border border-gray-200 shrink-0">
+                                <div class="flex-1 min-w-0">
+                                    <div class="text-[11px] font-black text-gray-900 truncate">${it.name}</div>
+                                    <div class="text-[10px] font-bold text-emerald-700">₹${it.price.toFixed(0)}</div>
+                                </div>
+                            </a>
+                        `).join('');
+                        dd.classList.remove('hidden');
+                    } catch (e) {}
+                }, 220);
+            }
+
+            document.addEventListener('click', (e) => {
+                const dd = document.getElementById('minisiteInstantDropdown');
+                const inp = document.getElementById('minisiteSearchInput');
+                if (dd && inp && !dd.contains(e.target) && e.target !== inp) {
+                    dd.classList.add('hidden');
+                }
+            });
+
+            let lastAddonKeys = '';
+            async function loadMinisiteCartAddons(cart) {
+                const box = document.getElementById('minisite-cart-addons-box');
+                const list = document.getElementById('minisite-cart-addons-list');
+                if (!box || !list) return;
+
+                const ids = [...new Set((cart || []).map(i => parseInt(i.id, 10)).filter(Boolean))];
+                if (ids.length === 0) {
+                    box.classList.add('hidden');
+                    return;
+                }
+                const key = ids.join(',');
+                if (key === lastAddonKeys) return;
+                lastAddonKeys = key;
+
+                try {
+                    const res = await fetch("{{ route('api.blinkit.cart_addons') }}", {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                        },
+                        body: JSON.stringify({
+                            product_ids: ids,
+                            seller_id: {{ $sellerPage->user_id }}
+                        })
+                    });
+                    const data = await res.json();
+                    const addons = data.addons || [];
+                    if (addons.length === 0) {
+                        box.classList.add('hidden');
+                        return;
+                    }
+                    list.innerHTML = addons.map(ad => `
+                        <div class="min-w-[155px] max-w-[155px] bg-white rounded-xl border border-indigo-200 p-2 flex flex-col justify-between gap-1.5 shrink-0 shadow-2xs">
+                            <div class="flex items-center gap-2">
+                                <img src="${ad.image_url}" class="w-8 h-8 rounded object-contain bg-gray-50 shrink-0">
+                                <div class="min-w-0">
+                                    <div class="text-[10px] font-bold text-gray-900 truncate">${ad.name}</div>
+                                    <div class="text-[11px] font-black text-emerald-700">₹${ad.price.toFixed(0)}</div>
+                                </div>
+                            </div>
+                            <button type="button" onclick='addToCart({id:${ad.id}, name:${JSON.stringify(ad.name)}, price:${ad.price}, image:${JSON.stringify(ad.image_url)}}, 1, false)' class="w-full py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black transition cursor-pointer">
+                                + Add
+                            </button>
+                        </div>
+                    `).join('');
+                    box.classList.remove('hidden');
+                } catch (e) {}
+            }
+        </script>
+    @endif
+
     @stack('scripts')
     @include('components.ai-copilot-widget')
 </body>

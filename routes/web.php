@@ -70,6 +70,13 @@ Route::prefix('smart-order')->name('smart_order.')->group(function () {
     Route::post('/track/{rfqNumber}/accept-bid/{bid}', [\App\Http\Controllers\SmartBasketController::class, 'acceptBid'])->name('accept_bid');
 });
 
+// 🚀 Blinkit-Level Quick Commerce APIs (Live GPS ETA, Instant Search, Smart Cart Add-ons)
+Route::prefix('api/blinkit')->name('api.blinkit.')->group(function () {
+    Route::get('/nearest-store', [\App\Http\Controllers\BlinkitCommerceController::class, 'nearestStore'])->name('nearest_store');
+    Route::get('/instant-search', [\App\Http\Controllers\BlinkitCommerceController::class, 'instantSearch'])->name('instant_search');
+    Route::post('/cart-addons', [\App\Http\Controllers\BlinkitCommerceController::class, 'cartAddons'])->name('cart_addons');
+});
+
 // Auth routes are in routes/auth.php
 // Buyer routes are in routes/buyer.php
 // Seller routes are in routes/seller.php

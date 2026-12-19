@@ -67,6 +67,25 @@
         </div>
     </header>
 
+    <!-- ⚡ Blinkit-Style Live GPS Delivery Banner -->
+    <div class="bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 px-4 py-2 border-b border-amber-500/30 shadow-2xs">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 font-black">
+                <span class="px-2 py-0.5 rounded-lg bg-slate-950 text-amber-300 text-[10px] uppercase tracking-wider">⚡ Express</span>
+                <span id="blinkitBannerText">नजदीकी दुकान से 20-30 मिनट में डिलीवरी — अपनी लोकेशन चुनें</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="detectBlinkitGps()" class="px-3 py-1 rounded-xl bg-slate-950 hover:bg-slate-800 text-white text-[11px] font-black transition flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-location-crosshairs text-amber-400"></i>
+                    <span>📍 Live GPS से नजदीकी दुकान देखें</span>
+                </button>
+                <a href="{{ route('smart_order.index') }}" class="px-3 py-1 rounded-xl bg-white/90 hover:bg-white text-slate-950 text-[11px] font-black border border-slate-950/15 transition">
+                    🏆 Smart Bid / List Order
+                </a>
+            </div>
+        </div>
+    </div>
+
     <!-- Hero Search Banner -->
     <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 text-white py-12 sm:py-16 px-4 sm:px-6 relative overflow-hidden">
         <div class="max-w-5xl mx-auto space-y-6 text-center relative z-10">
@@ -85,10 +104,11 @@
             <!-- Comprehensive GPS & Location Search Bar -->
             <form action="{{ route('search') }}" method="GET" class="bg-white rounded-2xl sm:rounded-3xl p-2 sm:p-3 shadow-2xl max-w-4xl mx-auto text-gray-800 grid grid-cols-1 sm:grid-cols-12 gap-2 text-left">
                 
-                <!-- Keyword Input -->
+                <!-- Keyword Input with Blinkit Instant Search -->
                 <div class="sm:col-span-4 relative flex items-center">
                     <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-gray-400 text-sm"></i>
-                    <input type="text" name="query" placeholder="Product, CPVC pipe, saree..." class="w-full pl-10 pr-3 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                    <input type="text" name="query" id="homeSearchInput" autocomplete="off" oninput="runHomeInstantSearch(this.value)" placeholder="Product, CPVC pipe, saree..." class="w-full pl-10 pr-3 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                    <div id="homeInstantDropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 max-h-80 overflow-y-auto divide-y divide-gray-100 text-left"></div>
                 </div>
 
                 <!-- Category Input with Datalist -->
@@ -497,6 +517,76 @@
                 { timeout: 10000 }
             );
         }
+
+        // ⚡ Blinkit Live GPS Nearest Store Banner
+        async function detectBlinkitGps() {
+            const txt = document.getElementById('blinkitBannerText');
+            if (!navigator.geolocation) {
+                txt.textContent = 'GPS उपलब्ध नहीं है — कृपया सर्च बार में शहर/पिनकोड डालें।';
+                return;
+            }
+            txt.textContent = '📍 आपकी लोकेशन और सबसे नजदीकी दुकान खोजी जा रही है...';
+            navigator.geolocation.getCurrentPosition(async (pos) => {
+                try {
+                    const res = await fetch(`{{ route('api.blinkit.nearest_store') }}?lat=${pos.coords.latitude}&lng=${pos.coords.longitude}`);
+                    const data = await res.json();
+                    if (data.success && data.store) {
+                        txt.innerHTML = `${data.store.badge_text} &nbsp;<a href="${data.store.store_url}" class="underline font-black text-indigo-950">दुकान खोलें &rarr;</a>`;
+                    } else {
+                        txt.textContent = '⚡ आपके नजदीकी शहर की दुकानें तैयार हैं!';
+                    }
+                } catch (e) {
+                    txt.textContent = '⚡ एक्सप्रेस डिलीवरी उपलब्ध है!';
+                }
+            }, () => {
+                txt.textContent = '⚠️ लोकेशन अनुमति नहीं मिली — शहर/पिनकोड से खोजें।';
+            });
+        }
+
+        // 🔍 Blinkit Instant Search Auto-Suggest
+        let homeSearchTimer = null;
+        function runHomeInstantSearch(q) {
+            clearTimeout(homeSearchTimer);
+            const dd = document.getElementById('homeInstantDropdown');
+            if (!q || q.trim().length < 2) {
+                dd.classList.add('hidden');
+                dd.innerHTML = '';
+                return;
+            }
+            homeSearchTimer = setTimeout(async () => {
+                try {
+                    const res = await fetch(`{{ route('api.blinkit.instant_search') }}?q=${encodeURIComponent(q.trim())}`);
+                    const data = await res.json();
+                    const items = data.items || [];
+                    if (items.length === 0) {
+                        dd.classList.add('hidden');
+                        return;
+                    }
+                    dd.innerHTML = items.map(it => `
+                        <a href="${it.url}" class="flex items-center gap-3 p-2.5 hover:bg-indigo-50 transition">
+                            <img src="${it.image_url}" class="w-10 h-10 rounded-lg object-contain bg-gray-50 border border-gray-200 shrink-0">
+                            <div class="flex-1 min-w-0">
+                                <div class="text-xs font-black text-gray-900 truncate">${it.name}</div>
+                                <div class="text-[10px] text-gray-500 truncate">${it.store_name}</div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="text-xs font-black text-emerald-700">₹${it.price.toFixed(0)}</div>
+                                <span class="text-[9px] font-bold ${it.in_stock ? 'text-emerald-600' : 'text-rose-500'}">${it.in_stock ? 'In Stock' : 'Out'}</span>
+                            </div>
+                        </a>
+                    `).join('');
+                    dd.classList.remove('hidden');
+                } catch (e) {}
+            }, 220);
+        }
+
+        document.addEventListener('click', (e) => {
+            const dd = document.getElementById('homeInstantDropdown');
+            const inp = document.getElementById('homeSearchInput');
+            if (dd && inp && !dd.contains(e.target) && e.target !== inp) {
+                dd.classList.add('hidden');
+            }
+        });
     </script>
 
     @include('components.ai-copilot-widget')

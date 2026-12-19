@@ -657,6 +657,17 @@
                             </div>
                         </label>
 
+                        <label class="flex items-center gap-3 p-3.5 rounded-2xl bg-amber-50/60 border border-amber-200 cursor-pointer hover:bg-amber-50">
+                            <input type="checkbox" name="enable_blinkit_suite" value="1" {{ old('enable_blinkit_suite', $minisite->business_settings['enable_blinkit_suite'] ?? true) ? 'checked' : '' }} class="h-4 w-4 text-amber-600 rounded">
+                            <div>
+                                <div class="text-xs font-black text-gray-900 flex items-center gap-1.5">
+                                    <span>⚡ Enable Blinkit Quick-Commerce Pack</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black uppercase">Premium</span>
+                                </div>
+                                <div class="text-[11px] text-gray-600">Live GPS Delivery ETA Banner, Instant Auto-Search व Cart Cross-Sell ("ये भी साथ लें") चालू रखें</div>
+                            </div>
+                        </label>
+
                         <label class="flex items-center gap-3 p-3.5 rounded-2xl bg-gray-50 border border-gray-200 cursor-pointer">
                             <input type="checkbox" name="show_last_updated_to_buyers" value="1" {{ old('show_last_updated_to_buyers', $minisite->show_last_updated_to_buyers ?? false) ? 'checked' : '' }} class="h-4 w-4 text-purple-600 rounded">
                             <div>

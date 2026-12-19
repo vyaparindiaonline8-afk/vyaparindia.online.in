@@ -235,6 +235,7 @@ class MiniSiteController extends Controller
         if ($request->filled('state')) {
             $currentSettings['state'] = trim($request->input('state'));
         }
+        $currentSettings['enable_blinkit_suite'] = $request->has('enable_blinkit_suite');
         if ($request->filled('landmark')) {
             $currentSettings['landmark'] = trim($request->input('landmark'));
         }
